@@ -63,6 +63,7 @@ function clean_settings($input, $cfg) {
 }
 
 function handle_admin() {
+    wp_enqueue_style("ipinfo-admin", plugins_url("ipinfo-admin.css", __FILE__), [], filemtime(__DIR__ . "/ipinfo-admin.css"));
     if (!current_user_can('manage_options') || !isset($_POST['ipinfo_action'])) {
         return;
     }
@@ -131,58 +132,172 @@ function admin_page() {
     $result = diagnostics($cfg, $_POST['ipinfo_action'] ?? '');
     $suggestion = $result['Suggested timeout (ms)'] ?? 0;
     ?>
-    <div class="wrap">
-    <h1>IPinfo.io Geolocation</h1>
-    <?php settings_errors(OPTION); ?>
-    <?php if (isset($_GET['saved'])) : ?><p>Settings saved.</p><?php endif; ?>
-    <?php if ($cfg['all']) : ?><p><strong>Full payload enabled.</strong> Review which fields your integrations need.</p><?php endif; ?>
-    <form method="post">
-    <?php wp_nonce_field(OPTION); ?>
-    <h2>General</h2>
-    <p><label><input type="checkbox" name="enable" <?php checked($cfg['enable']); ?>> Enable geolocation</label></p>
-    <p><label>API token <input type="password" autocomplete="new-password" name="token" placeholder="<?php echo $cfg['token'] ? 'Saved. Leave blank to keep.' : 'Required'; ?>"></label>
-    <label><input type="checkbox" name="forget"> Remove saved token</label></p>
-    <p><label>Head priority <input name="priority" type="number" min="-100000" max="100000" value="<?php echo (int) $cfg['priority']; ?>"></label></p>
-    <p><label>Timeout in milliseconds <input id="geo-time" name="timeout" type="number" min="500" max="5000" value="<?php echo (int) $cfg['timeout']; ?>"></label> Longer waits can delay rendering.</p>
-    <h2>Visitor address</h2>
-    <p><label><input type="checkbox" name="anonymise" <?php checked($cfg['anonymise']); ?>> Anonymise before lookup (IPv4 /24, IPv6 /64)</label></p>
-    <label>Source <select id="geo-source" name="source">
-    <?php foreach (['remote'=>'Server (REMOTE_ADDR)', 'xff'=>'X-Forwarded-For', 'cloudflare'=>'Cloudflare', 'custom'=>'Custom header'] as $key=>$label) : ?>
-        <option value="<?php echo esc_attr($key); ?>" <?php selected($cfg['source'], $key); ?>><?php echo esc_html($label); ?></option>
-    <?php endforeach; ?>
-    </select></label>
-    <div id="geo-proxies">
-    <p id="geo-custom"><label>Custom header <input name="header" value="<?php echo esc_attr($cfg['header']); ?>"></label></p>
-    <p><label>Trusted proxy IPs or CIDRs, one per line<br><textarea name="trusted" rows="4" cols="45"><?php echo esc_textarea($cfg['trusted']); ?></textarea></label></p>
-    Only trust proxies that overwrite client-supplied headers. Other peers use REMOTE_ADDR.
-    </div>
-    <h2>Cookie and window.geoip</h2>
-    <p><label>Lifetime in days <input name="days" type="number" min="1" max="365" value="<?php echo (int) $cfg['days']; ?>"></label></p>
-    <p><label><input id="geo-all" name="all" type="checkbox" <?php checked($cfg['all']); ?>> Keep all available location fields (legacy behaviour)</label></p>
-    <div id="geo-fields">
-    <?php foreach (KNOWN_FIELDS as $field) : ?>
-        <label><input type="checkbox" name="fields[]" value="<?php echo esc_attr($field); ?>" <?php checked(in_array($field, $cfg['fields'], true)); disabled($field, 'ip'); ?>><?php echo esc_html($field); ?></label>
-    <?php endforeach; ?>
-    <p><label>Additional top-level fields, comma separated <input class="regular-text" name="extra" value="<?php echo esc_attr(implode(', ', array_diff($cfg['fields'], KNOWN_FIELDS))); ?>"></label></p>
-    IP is required. Include country and region when used for regional consent.
-    </div>
-    <p>Changing settings invalidates existing cookies and may temporarily increase API usage.</p>
-    <button class="button button-primary" name="ipinfo_action" value="save">Save changes</button>
-    </form>
-    <h2>Diagnostics</h2>
-    <p>Use saved settings and your current address. Tests bypass the cookie and consume API requests. Usage covers the account.</p>
-    <form method="post"><?php wp_nonce_field(OPTION); ?>
-    <button class="button" name="ipinfo_action" value="one">Test once</button>
-    <button class="button" name="ipinfo_action" value="three">Test 3 times</button>
-    <button class="button" name="ipinfo_action" value="usage">Check usage</button>
-    <a href="https://ipinfo.io/account">IPinfo dashboard</a></form>
-    <?php if ($result) : ?>
-        <pre style="white-space:pre-wrap;overflow-wrap:anywhere"><?php echo esc_html(wp_json_encode($result, JSON_PRETTY_PRINT)); ?></pre>
-    <?php endif; ?>
-    <?php if ($suggestion > 2000) : ?><p>Slow response. A timeout above two seconds can noticeably delay rendering.</p><?php endif; ?>
-    <?php if ($suggestion && $suggestion <= 5000) : ?>
-        <button type="button" class="button" id="geo-use" data-ms="<?php echo (int) $suggestion; ?>">Use suggestion and review before saving</button>
-    <?php endif; ?>
+    <div class="wrap ipinfo-admin">
+        <h1>IPinfo.io Geolocation</h1>
+        <hr class="wp-header-end">
+        <?php settings_errors(OPTION); ?>
+        <?php if (isset($_GET['saved'])) : ?>
+            <div class="notice notice-success is-dismissible"><p>Settings saved.</p></div>
+        <?php endif; ?>
+        <nav aria-label="Geolocation settings">
+            <a href="#geo-general">General</a>
+            <a href="#geo-address">Visitor IP</a>
+            <a href="#geo-cookie">Cookie &amp; fields</a>
+            <a href="#geo-diagnostics">Diagnostics</a>
+        </nav>
+        <form method="post" action="#">
+            <?php wp_nonce_field(OPTION); ?>
+            <section id="geo-general" tabindex="-1">
+                <h2>General</h2>
+                <div class="geo-row">
+                    <strong>Geolocation</strong>
+                    <label><input type="checkbox" name="enable" <?php checked($cfg['enable']); ?>> Enable IPinfo lookups</label>
+                </div>
+                <div class="geo-row">
+                    <label for="geo-token">API token</label>
+                    <div>
+                        <input id="geo-token" class="regular-text" type="password" autocomplete="new-password" name="token" placeholder="<?php echo $cfg['token'] ? '********' : ''; ?>" aria-describedby="geo-token-help">
+                        <p class="description" id="geo-token-help"><?php echo $cfg['token'] ? 'Token saved. Check the Remove saved token box to remove, or enter a new token to update.' : 'Enter your IPinfo token to enable lookups.'; ?></p>
+                        <label><input type="checkbox" name="forget"> Remove saved token</label>
+                    </div>
+                </div>
+                <div class="geo-row">
+                    <label for="geo-time">Request timeout</label>
+                    <div>
+                        <input id="geo-time" name="timeout" type="number" min="500" max="5000" value="<?php echo (int) $cfg['timeout']; ?>" aria-describedby="geo-time-help"> ms
+                        <p id="geo-time-help" class="description">500–5,000 ms. Longer waits can delay rendering. <a href="#geo-diagnostics">Test the connection</a></p>
+                    </div>
+                </div>
+                <div class="geo-row">
+                    <label for="geo-priority">Head priority</label>
+                    <div>
+                        <input id="geo-priority" name="priority" type="number" min="-100000" max="100000" value="<?php echo (int) $cfg['priority']; ?>">
+                        <p class="description">Lower numbers load the script earlier in <code>wp_head</code>.</p>
+                    </div>
+                </div>
+            </section>
+            <section id="geo-address" tabindex="-1">
+                <h2>Visitor IP</h2>
+                <div class="geo-row">
+                    <label for="geo-source">Address source</label>
+                    <select id="geo-source" name="source">
+                        <?php foreach (['remote'=>'Server (REMOTE_ADDR)', 'xff'=>'X-Forwarded-For', 'cloudflare'=>'Cloudflare', 'custom'=>'Custom header'] as $key=>$label) : ?>
+                            <option value="<?php echo esc_attr($key); ?>" <?php selected($cfg['source'], $key); ?>><?php echo esc_html($label); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div id="geo-proxies">
+                    <div id="geo-custom" class="geo-row">
+                        <label for="geo-header">Custom header</label>
+                        <input id="geo-header" name="header" value="<?php echo esc_attr($cfg['header']); ?>">
+                    </div>
+                    <div class="geo-row">
+                        <label for="geo-networks">Trusted proxies</label>
+                        <div>
+                            <textarea id="geo-networks" name="trusted" rows="4" cols="45"><?php echo esc_textarea($cfg['trusted']); ?></textarea>
+                            <p class="description">Enter one IP or CIDR per line. Only trust proxies that overwrite client-supplied headers. Other peers use REMOTE_ADDR.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="geo-row">
+                    <strong>Privacy</strong>
+                    <div>
+                        <label><input type="checkbox" name="anonymise" <?php checked($cfg['anonymise']); ?>> Anonymise the IP before lookup</label>
+                        <p class="description">Masks IPv4 to /24 and IPv6 to /64.</p>
+                    </div>
+                </div>
+            </section>
+            <section id="geo-cookie" tabindex="-1">
+                <h2>Cookie &amp; fields</h2>
+                <div class="geo-row">
+                    <label for="geo-days">Cookie lifetime</label>
+                    <div><input id="geo-days" name="days" type="number" min="1" max="365" value="<?php echo (int) $cfg['days']; ?>"> days (1–365)</div>
+                </div>
+                <div class="geo-row">
+                    <strong>Location data</strong>
+                    <div>
+                        <label><input id="geo-all" name="all" type="checkbox" <?php checked($cfg['all']); ?>> Keep all available fields (legacy behaviour)</label>
+                        <p class="description">Clear this option to choose what the cookie stores and <code>window.geoip</code> exposes.</p>
+                    </div>
+                </div>
+                <div id="geo-fields">
+                    <div class="geo-row">
+                        <strong id="geo-select-label">Selected fields</strong>
+                        <div>
+                            <div class="geo-grid" role="group" aria-labelledby="geo-select-label">
+                                <?php foreach (KNOWN_FIELDS as $field) : ?>
+                                    <label><input type="checkbox" name="fields[]" value="<?php echo esc_attr($field); ?>" <?php if ($field === 'ip') : ?>checked disabled<?php else : ?><?php checked(in_array($field, $cfg['fields'], true)); ?><?php endif; ?>> <?php echo esc_html($field); ?></label>
+                                <?php endforeach; ?>
+                            </div>
+                            <p class="description">IP is required. Include country and region for regional consent.</p>
+                        </div>
+                    </div>
+                    <div class="geo-row">
+                        <label for="geo-extra">Additional fields</label>
+                        <div>
+                            <input id="geo-extra" class="regular-text" name="extra" value="<?php echo esc_attr(implode(', ', array_diff($cfg['fields'], KNOWN_FIELDS))); ?>">
+                            <p class="description">Separate top-level field names with commas.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <div class="geo-actions">
+                <button class="button button-primary" name="ipinfo_action" value="save">Save changes</button>
+                <span>Changing settings invalidates existing cookies and may temporarily increase API usage.</span>
+            </div>
+        </form>
+        <section id="geo-diagnostics" tabindex="-1">
+            <h2>Diagnostics</h2>
+            <p>Tests use your saved settings and current address. Each test bypasses the cookie and consumes one API request. Usage covers the whole account.</p>
+            <form method="post" action="#geo-diagnostics" class="geo-actions">
+                <?php wp_nonce_field(OPTION); ?>
+                <button class="button" name="ipinfo_action" value="one">Test once</button>
+                <button class="button" name="ipinfo_action" value="three">Test 3 times</button>
+                <button class="button" name="ipinfo_action" value="usage">Check usage</button>
+                <a href="https://ipinfo.io/account">IPinfo dashboard</a>
+            </form>
+            <?php if ($result) : ?>
+                <?php if (isset($result['Source'])) : ?>
+                    <p>Lookup address <code><?php echo esc_html($result['Lookup address'] ?: 'Unavailable'); ?></code> via <?php echo esc_html($result['Source']); ?></p>
+                <?php endif; ?>
+                <?php if (!empty($result['Tests'])) : ?>
+                    <table class="widefat striped" aria-label="Connection results">
+                        <thead><tr><th scope="col">Test</th><th scope="col">HTTP</th><th scope="col">Time</th><th scope="col">Result</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($result['Tests'] as $i => $test) : ?>
+                            <tr><th scope="row"><?php echo (int) $i + 1; ?></th>
+                                <td><?php echo $test['HTTP'] ? (int) $test['HTTP'] : '—'; ?></td>
+                                <td><?php echo (int) $test['ms']; ?> ms</td>
+                                <td><?php echo $test['valid'] ? 'Valid' : 'Failed'; ?></td></tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                <?php endif; ?>
+                <?php if (isset($result['Account usage'])) : ?>
+                    <p>Account usage · HTTP <?php echo (int) $result['HTTP']; ?></p>
+                    <?php if (is_array($result['Account usage'])) : ?>
+                        <?php foreach ($result['Account usage'] as $category => $counters) : ?>
+                            <?php foreach ($counters as $name => $count) : ?>
+                                <div class="geo-row"><strong><?php echo esc_html(ucfirst($category) . ' · ' . $name); ?></strong><?php echo esc_html(number_format_i18n($count)); ?></div>
+                            <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    <?php else : ?>
+                        <p><?php echo esc_html($result['Account usage']); ?></p>
+                    <?php endif; ?>
+                <?php endif; ?>
+                <?php foreach (['Error', 'Warning'] as $key) : ?>
+                    <?php if (isset($result[$key])) : ?><p role="alert"><strong><?php echo esc_html($result[$key]); ?></strong></p><?php endif; ?>
+                <?php endforeach; ?>
+                <?php if ($suggestion) : ?>
+                    <p>Suggested timeout <strong><?php echo (int) $suggestion; ?> ms</strong></p>
+                    <?php if ($suggestion > 2000) : ?><p>A timeout above two seconds can noticeably delay rendering.</p><?php endif; ?>
+                    <?php if ($suggestion <= 5000) : ?>
+                        <button type="button" class="button" id="geo-use" data-ms="<?php echo (int) $suggestion; ?>">Use suggestion and review before saving</button>
+                    <?php endif; ?>
+                <?php endif; ?>
+                <details><summary>View full diagnostic result</summary><pre><?php echo esc_html(wp_json_encode($result, JSON_PRETTY_PRINT)); ?></pre></details>
+            <?php endif; ?>
+        </section>
     </div>
     <script>
     (function(){
