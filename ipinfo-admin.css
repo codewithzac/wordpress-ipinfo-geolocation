@@ -1,0 +1,28 @@
+.ipinfo-admin { max-width: 900px; --geo-accent: var(--wp-admin-theme-color, #2271b1); }
+.ipinfo-admin nav, .ipinfo-admin .geo-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.ipinfo-admin nav { margin-top:16px; gap:4px 20px; border-bottom:1px solid #c3c4c7; }
+.ipinfo-admin nav a { padding:10px 0; font-weight:600; text-decoration:none; border-bottom:2px solid transparent; }
+.ipinfo-admin nav a:hover, .ipinfo-admin nav a:focus { border-color:currentColor; }
+.ipinfo-admin section { background:#fff; border:1px solid #c3c4c7; margin:18px 0; padding:0 22px 12px; }
+.ipinfo-admin section, .ipinfo-admin input { scroll-margin-top:64px; }
+.ipinfo-admin section:target { border-left:4px solid var(--geo-accent); padding-left:19px; }
+.ipinfo-admin h2 { font-size:16px; border-bottom:1px solid #dcdcde; margin:0 0 6px; padding:17px 0; }
+.ipinfo-admin .geo-row { display:grid; grid-template-columns:180px minmax(0,1fr); align-items:baseline; gap:8px; padding:12px 0; }
+.ipinfo-admin .geo-row > label:first-child { font-weight:600; }
+.ipinfo-admin [hidden] { display:none; }
+.ipinfo-admin .geo-row input, .ipinfo-admin .geo-row textarea, .ipinfo-admin .geo-row select { max-width:100%; min-width:0; justify-self:start; }
+.ipinfo-admin input[type=number] { width:9em; }
+.ipinfo-admin .description { margin:6px 0; }
+.ipinfo-admin .geo-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:14px; margin-bottom:12px; }
+.ipinfo-admin .geo-actions span { flex:1 1 260px; }
+.ipinfo-admin .geo-actions { margin:14px 0; }
+.ipinfo-admin details { margin:16px 0 6px; }
+.ipinfo-admin summary { cursor:pointer; color:var(--geo-accent); font-weight:600; }
+.ipinfo-admin pre { background:#f6f7f7; padding:14px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.ipinfo-admin .button { white-space:normal; }
+@media (max-width:782px) {
+    .ipinfo-admin .geo-row { grid-template-columns:minmax(0,1fr); }
+    .ipinfo-admin section { padding-inline:14px; }
+    .ipinfo-admin section:target { padding-left:11px; }
+    .ipinfo-admin .geo-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
