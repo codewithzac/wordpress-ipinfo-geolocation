@@ -124,6 +124,71 @@ function diagnostics($cfg, $action) {
     return $out;
 }
 
+function cache_guides() {
+    return [
+        'autoptimize' => ['Autoptimize', 'Check JavaScript optimisation, aggregation and deferral.'],
+        'wp-super-cache' => ['WP Super Cache', 'Check rejected URL strings and the GET parameter rule.'],
+        'litespeed-cache' => ['LiteSpeed Cache', 'Check URI exclusions and JavaScript delay and defer lists.'],
+        'wp-rocket' => ['WP Rocket', 'Check Never Cache URLs and JavaScript optimisation exclusions.'],
+        'w3-total-cache' => ['W3 Total Cache', 'Check rejected pages and JavaScript minification exclusions.'],
+        'wp-fastest-cache' => ['WP Fastest Cache', 'Check Exclude Page and JavaScript rules.'],
+        'sg-cachepress' => ['SiteGround Speed Optimizer', 'Check dynamic caching, file caching and frontend optimisation.'],
+        'breeze' => ['Breeze', 'Check Never Cache URLs, JavaScript exclusions and Varnish.'],
+        'flying-press' => ['FlyingPress', 'Check page exclusions and delayed scripts.'],
+        'wp-hummingbird' => ['Hummingbird', 'Check page caching and Asset Optimization.'],
+    ];
+}
+
+function active_caches() {
+    $paths = (array) get_option('active_plugins', []);
+    if (is_multisite()) {
+        $paths = array_merge($paths, array_keys((array) get_site_option('active_sitewide_plugins', [])));
+    }
+    $aliases = ['hummingbird-performance' => 'wp-hummingbird', 'flyingpress' => 'flying-press'];
+    $active = [];
+    foreach ($paths as $path) {
+        $slug = dirname($path);
+        $active[$aliases[$slug] ?? $slug] = true;
+    }
+    return array_intersect_key(cache_guides(), $active);
+}
+
+function cache_panel($enabled) {
+    $active = active_caches();
+    $guide = 'https://github.com/codewithzac/wordpress-ipinfo-geolocation/blob/main/CACHE.md';
+    ?>
+    <section id="geo-cache" tabindex="-1">
+        <h2>Cache compatibility</h2>
+        <p><?php echo $enabled ? 'Keep this address out of shared caches. The script must run before dependent scripts.' : 'Geolocation is disabled. Check exclusions before enabling it.'; ?></p>
+        <code class="geo-endpoint"><?php echo esc_html(endpoint()); ?></code>
+        <?php if (!$active) : ?>
+            <p>No recognised page caching or optimisation plugins detected.</p>
+        <?php endif; ?>
+        <?php foreach ($active as $slug => [$name, $hint]) : ?>
+            <div class="geo-row">
+                <strong><?php echo esc_html($name); ?></strong>
+                <div>
+                    <?php if ($slug === 'autoptimize') : ?>
+                        <?php if (!$enabled) : ?>
+                            <strong>Exclusion inactive while geolocation is disabled.</strong>
+                        <?php elseif (false !== has_filter('autoptimize_filter_js_exclude', __NAMESPACE__ . '\exclude_geoip')) : ?>
+                            <strong>JavaScript exclusion filter registered.</strong>
+                        <?php else : ?>
+                            <strong>JavaScript exclusion filter missing. Check exclusions manually.</strong>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                    <p class="description"><?php echo esc_html($hint); ?></p>
+                    <a href="<?php echo esc_url($guide . '#' . $slug); ?>" target="_blank" rel="noopener noreferrer">Check <?php echo esc_html($name); ?> exclusions (new tab)</a>
+                </div>
+            </div>
+        <?php endforeach; ?>
+        <p class="description">Detection covers active plugins in standard folders. It cannot verify the delivered script, hosting caches or CDNs.
+            <a href="<?php echo esc_url($guide . '#staging-acceptance'); ?>" target="_blank" rel="noopener noreferrer">Verify in your browser (new tab)</a>
+        </p>
+    </section>
+    <?php
+}
+
 function admin_page() {
     if (!current_user_can('manage_options')) {
         return;
@@ -144,6 +209,7 @@ function admin_page() {
             <a href="#geo-address">Visitor IP</a>
             <a href="#geo-cookie">Cookie &amp; fields</a>
             <a href="#geo-diagnostics">Diagnostics</a>
+            <a href="#geo-cache">Cache compatibility</a>
         </nav>
         <form method="post" action="#">
             <?php wp_nonce_field(OPTION); ?>
@@ -298,6 +364,7 @@ function admin_page() {
                 <details><summary>View full diagnostic result</summary><pre><?php echo esc_html(wp_json_encode($result, JSON_PRETTY_PRINT)); ?></pre></details>
             <?php endif; ?>
         </section>
+        <?php cache_panel($cfg['enable']); ?>
     </div>
     <script>
     (function(){

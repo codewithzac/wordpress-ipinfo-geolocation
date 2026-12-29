@@ -13,7 +13,12 @@ function check($ok, $label) {
     $checks++;
 }
 function add_action($name, $fn, $priority = 10) { $GLOBALS['hooks'][$name] = [$fn, $priority]; }
-function add_filter(...$args) {}
+function add_filter($name,$fn) { $GLOBALS['filters'][$name] = $fn; }
+function has_filter($name,$fn) { return ($GLOBALS['filters'][$name] ?? null) === $fn ? 10 : false; }
+function do_action($name) { if ($name === 'ipinfo_geolocation_purge') $GLOBALS['purges']++; }
+function is_multisite() { return !empty($GLOBALS['network_plugins']); }
+function get_site_option($name,$default) { return $GLOBALS['network_plugins'] ?? $default; }
+function esc_html($s) { return htmlspecialchars($s); }
 function register_activation_hook(...$args) {}
 function register_deactivation_hook(...$args) {}
 function is_admin() { return true; }
@@ -23,7 +28,8 @@ function wp_parse_url($url, $part) { return parse_url($url, $part); }
 function trailingslashit($s) { return rtrim($s,'/') . '/'; }
 function esc_url($s) { return $s; }
 function add_query_arg($k, $v, $url) { return "$url?$k=$v"; }
-function get_option($key, $default = false) { return $key === 'permalink_structure' ? $GLOBALS['pretty'] : $GLOBALS['raw']; }
+function get_option($key, $default = false) { if ($key === 'active_plugins') return $GLOBALS['active'] ?? [];
+    return $key === 'permalink_structure' ? $GLOBALS['pretty'] : $GLOBALS['raw']; }
 function get_current_blog_id() { return 1; }
 function wp_salt($key) { return 'test-only'; }
 function wp_json_encode($v, $flags = 0) { return json_encode($v, $flags); }
@@ -121,4 +127,34 @@ $usage = diagnostics($cfg,'usage');
 check($usage['Account usage']['requests']['limit'] === 50000 && !strpos(json_encode($usage),'test-secret'),'usage');
 $get = ['REQUEST_METHOD'=>'GET'];
 check(permitted($get) && !permitted($get+['HTTP_SEC_FETCH_SITE'=>'cross-site']) && !permitted(['REQUEST_METHOD'=>'POST']),'request policy');
+$legacy = ['ipinfo_geolocation_enable'=>'1','ipinfo_geolocation_priority'=>'-1000'];
+$enabled = ['schema'=>2,'enable'=>true,'priority'=>-1000];
+$off = ['schema'=>2,'enable'=>false];
+$purges = 0;
+$hooks['add_option_ipinfo_geolocation_settings'][0]('ipinfo_geolocation_settings', $off);
+$change = $hooks['update_option_ipinfo_geolocation_settings'][0];
+$change($off, $off + ['priority'=>4]);
+$change($legacy, $enabled);
+$change($enabled, $enabled + ['days'=>12,'source'=>'xff','token'=>'changed','timeout'=>600,'fields'=>['ip']]);
+check($purges === 0, 'no irrelevant purges');
+$hooks['add_option_ipinfo_geolocation_settings'][0]('ipinfo_geolocation_settings', $enabled);
+$change($enabled, array_replace($enabled,['priority'=>0]));
+$change($enabled, $off);
+$change($off, $enabled);
+check($purges === 4, 'first enable, priority and both toggles');
+check(Zac\IPinfo\MARKUP_REVISION === '0.2.0', 'same markup as previous release');
+$active = ['autoptimize/autoptimize.php','unrelated/plugin.php'];
+$network_plugins = ['wp-super-cache/wp-cache.php'=>1,'autoptimize/autoptimize.php'=>1];
+check(array_keys(Zac\IPinfo\active_caches()) === ['autoptimize','wp-super-cache'], 'network plugin detection');
+function panel($enabled) {
+    ob_start();
+    Zac\IPinfo\cache_panel($enabled);
+    return ob_get_clean();
+}
+check(strpos(panel(true),'filter registered') !== false,'our Autoptimize filter registered');
+check(strpos(panel(false),'Exclusion inactive') !== false,'disabled plugin');
+$filters['autoptimize_filter_js_exclude'] = 'some_other_callback';
+check(strpos(panel(true),'filter missing') !== false,'foreign callback');
+$active = $network_plugins = [];
+check(strpos(panel(true),'No recognised') !== false,'no recognised plugins');
 echo "$checks checks passed\n";

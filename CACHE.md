@@ -6,20 +6,55 @@ Use the exact script URL from page source. For pretty permalinks the path ends i
 
 The plugin marks requests DONOTCACHEPAGE, sends private/no-store, adds noptimize markers and script attributes, and appends the identifier to Autoptimize's JS exclusions. Early page caches, CDNs and service workers may answer before PHP. Verify the final response. These are configuration starting points, not certified integrations.
 
-| Product | Response and script checks |
-| --- | --- |
-| WP Super Cache | Add the endpoint path to rejected URI strings. Keep GET parameter caching disabled for plain URLs. Dynamic caching and Late init are unnecessary. |
-| Autoptimize | Check the final script is excluded. Add ipinfo-geolocation in JS exclusions if needed and check minification of excluded files. |
-| LiteSpeed Cache | Use Do Not Cache URIs or Do Not Cache Query Strings. Add the identifier to JS Excludes and JS Deferred/Delayed Excludes. |
-| WP Rocket | Use Never Cache URL(s) for the path. Keep the query key out of cacheable parameters. Check JS optimisation, delay and defer exclusions separately. |
-| W3 Total Cache | Use Page Cache rejected pages and Minify rejected JS files. Check the query-string policy. |
-| WP Fastest Cache | Add an Exclude Page rule matching the path and exclude the script from JS processing. |
-| SiteGround Speed Optimizer | Exclude the URL from dynamic and file caching. Check frontend JS exclusions and server-side rules. |
-| Breeze | Use Never Cache URLs and leave the key off the cacheable query list. Check JS exclusions and Varnish separately. |
-| FlyingPress | Exclude the page path and exclude the script identifier from JS delay and deferral. |
-| Hummingbird | Add the URL string to page caching exclusions. Check query strings and Asset Optimization separately. |
+## Checking exclusions
 
-Activation, first administrator visit after upgrade, settings changes, deactivation and uninstall attempt available cache hooks for WP Super Cache, Autoptimize, WP Rocket, W3 Total Cache, SiteGround and LiteSpeed. Other integrations may use the ipinfo_geolocation_purge action. Clear remaining layers manually. Uninstall removes the current site's plugin options. Existing cookies on other browsers expire naturally.
+Settings → IPinfo.io Geolocation → Cache compatibility lists recognised active plugins, including network activations. Use the endpoint shown there. The links below describe where to check settings. Labels vary by version. Check the delivered script before adding redundant rules.
+
+### Autoptimize
+
+Open Settings → Autoptimize → JS, CSS & HTML. The plugin registers its own callback on `autoptimize_filter_js_exclude` to append `ipinfo-geolocation` at runtime. This does not edit the saved exclusions box. A registered filter confirms only that WordPress has our callback. In logged-out page source the original script URL should remain in the head without async or defer. If rewritten, add `ipinfo-geolocation` to the JS exclusions and review minification of excluded files. Clear Autoptimize first, then the HTML cache.
+
+### WP Super Cache
+
+Open Settings → WP Super Cache → Advanced. Under rejected URL strings, check for `/ipinfo-geolocation/resolve/` if using pretty URLs. With plain URLs keep caching of GET parameters disabled. Dynamic caching and Late init are unnecessary. Delete cached pages and repeat the two-network check.
+
+### LiteSpeed Cache
+
+Under Cache → Excludes, use Do Not Cache URIs for the endpoint path or Do Not Cache Query Strings for the parameter name. Under Page Optimization → Tuning, check JS Excludes and JS Deferred/Delayed Excludes for `ipinfo-geolocation`. Purge LiteSpeed and check any edge cache.
+
+### WP Rocket
+
+Under Advanced Rules check Never Cache URL(s) for the path. Keep the query key out of cacheable parameters. Under File Optimization check exclusions for JS optimisation, delay and defer separately. Clear the page cache and confirm the script still runs without interaction.
+
+### W3 Total Cache
+
+Check Performance → Page Cache → Advanced for rejected pages and the query-string policy. Under Minify check rejected JS files. Confirm the endpoint stays on the original host and is absent from bundles.
+
+### WP Fastest Cache
+
+Under Exclude, add an Exclude Page rule matching the path if needed. Check JS exclusions for the identifier. Clear cached and minified files before checking source.
+
+### SG CachePress
+
+In SiteGround Speed Optimizer check Exclude URLs from Caching for dynamic and file caches. Review Frontend JavaScript exclusions and confirm that host-level caching also bypasses the endpoint.
+
+### Breeze
+
+Check Advanced Rules → Never Cache URLs. Keep the key off the cacheable query list. Review JS exclusions under File Optimization and check Varnish separately.
+
+### Flying Press
+
+In FlyingPress check Exclude Pages from Cache for the endpoint path. Exclude the script identifier from JS delay and deferral. Purge and verify on a logged-out page before interacting.
+
+### WP Hummingbird
+
+In Hummingbird check Page Caching exclusions and the list of cacheable query strings. Check Asset Optimization for script combination or deferral. Purge and inspect the script in the browser.
+
+## Purges
+
+Activation, deactivation, uninstall, enabling or disabling the script, changing its priority while enabled and changes to the markup revision request a purge. Revision changes are checked on the first administrator visit. Changes to API, proxy, field selection, cookie and timeout settings alone do not purge pages. The markup revision remains unchanged for the 0.2.0 to 0.2.1 update.
+
+The plugin attempts available cache hooks for WP Super Cache, Autoptimize, WP Rocket, W3 Total Cache, SiteGround and LiteSpeed. Other integrations may use the ipinfo_geolocation_purge action. Clear remaining layers manually. Uninstall removes the current site's plugin options. Existing cookies on other browsers expire naturally.
 
 ## Staging acceptance
 
