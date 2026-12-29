@@ -156,8 +156,8 @@ function admin_page() {
                 <div class="geo-row">
                     <label for="geo-token">API token</label>
                     <div>
-                        <input id="geo-token" class="regular-text" type="password" autocomplete="new-password" name="token" aria-describedby="geo-token-help">
-                        <p class="description" id="geo-token-help"><?php echo $cfg['token'] ? 'Token saved. Leave blank to keep it.' : 'Enter your IPinfo token to enable lookups.'; ?></p>
+                        <input id="geo-token" class="regular-text" type="password" autocomplete="new-password" name="token" placeholder="<?php echo $cfg['token'] ? '********' : ''; ?>" aria-describedby="geo-token-help">
+                        <p class="description" id="geo-token-help"><?php echo $cfg['token'] ? 'Token saved. Check the Remove saved token box to remove, or enter a new token to update.' : 'Enter your IPinfo token to enable lookups.'; ?></p>
                         <label><input type="checkbox" name="forget"> Remove saved token</label>
                     </div>
                 </div>
@@ -226,7 +226,7 @@ function admin_page() {
                         <div>
                             <div class="geo-grid" role="group" aria-labelledby="geo-select-label">
                                 <?php foreach (KNOWN_FIELDS as $field) : ?>
-                                    <label><input type="checkbox" name="fields[]" value="<?php echo esc_attr($field); ?>" <?php checked(in_array($field, $cfg['fields'], true)); disabled($field, 'ip'); ?>> <?php echo esc_html($field); ?></label>
+                                    <label><input type="checkbox" name="fields[]" value="<?php echo esc_attr($field); ?>" <?php if ($field === 'ip') : ?>checked disabled<?php else : ?><?php checked(in_array($field, $cfg['fields'], true)); ?><?php endif; ?>> <?php echo esc_html($field); ?></label>
                                 <?php endforeach; ?>
                             </div>
                             <p class="description">IP is required. Include country and region for regional consent.</p>

@@ -55,6 +55,8 @@ function nocache_headers() {}
 function status_header($status) { http_response_code($status); }
 $cfg = settings();
 check(!$cfg['enable'] && !$cfg['all'] && $cfg['days'] === 90, 'fresh');
+$raw = ['schema' => 2, 'days' => 30];
+check(settings()['days'] === 30, 'saved lifetime');
 $raw = ['ipinfo_geolocation_enable'=>'1','ipinfo_geolocation_priority'=>'-999','ipinfo_geolocation_token'=>'test-secret'];
 check(settings()['all'] && settings()['days'] === 365 && !settings()['anonymise'], 'upgrade');
 $_SERVER['REQUEST_URI'] = '/site/ipinfo-geolocation/resolve/';
@@ -81,6 +83,14 @@ check(visitor($proxy,$server)[0] === '203.0.113.0','proxy chain');
 $server['REMOTE_ADDR'] = '198.51.100.3';
 check(visitor($proxy,$server)[0] === '198.51.100.0','untrusted');
 $input = ['priority'=>'-1000','timeout'=>'800','days'=>'90','fields'=>['city'],'extra'=>'asn'];
+check(clean_settings($input + ['token'=>''], $cfg)['token'] === 'test-secret', 'empty token preserves secret');
+check(clean_settings($input + ['token'=>'new-token'], $cfg)['token'] === 'new-token', 'replace secret');
+check(clean_settings($input + ['forget'=>'on'], $cfg)['token'] === '', 'remove secret when disabled');
+check(clean_settings(array_diff_key($input, ['fields'=>1,'extra'=>1]), $cfg)['fields'] === ['ip'], 'disabled IP stays selected');
+try {
+    clean_settings($input + ['token'=>'********'], $cfg);
+    check(false, 'accepted placeholder');
+} catch (InvalidArgumentException $e) { check(true, 'placeholder rejected'); }
 check(clean_settings($input,$cfg)['fields'] === ['ip','city','asn'], 'field selection');
 try {
     clean_settings($input + ['source'=>'xff','trusted'=>'0.0.0.0/0'],$cfg);
