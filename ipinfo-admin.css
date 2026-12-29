@@ -26,3 +26,4 @@
     .ipinfo-admin section:target { padding-left:11px; }
     .ipinfo-admin .geo-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+.ipinfo-admin .geo-endpoint { display:block; padding:10px; overflow-wrap:anywhere; }

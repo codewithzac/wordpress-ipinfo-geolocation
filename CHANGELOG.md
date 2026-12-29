@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.1
+
+- Clarify how selected geolocation fields reach JavaScript and link the plugin author to codewithzac on GitHub.
+- Show active caching plugins, exclusion guides and Autoptimize callback status in settings.
+- Avoid purging pages for changes that leave the script markup unchanged.
+
+## 0.2.0
 
 - Move visitor-specific JavaScript out of reusable HTML and honour the configured head priority.
 - Sign and validate the geoip cookie, support custom retention and fields, and replace legacy cookies after lookup.
