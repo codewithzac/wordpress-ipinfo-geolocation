@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 (unreleased)
+## 0.2.1
 
 - Clarify how selected geolocation fields reach JavaScript and link the plugin author to codewithzac on GitHub.
 - Show active caching plugins, exclusion guides and Autoptimize callback status in settings.
