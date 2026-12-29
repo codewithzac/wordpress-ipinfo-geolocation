@@ -1,0 +1,42 @@
+name: Publish IPinfo 0.2.1
+on:
+  push:
+    branches: [release/publish-0.2.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TARGET: 7ed5f53cc415badda243ce6a27c90c148d2ec267
+    steps:
+      - name: Verify tested package and publish once
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$TARGET"
+          mkdir src
+          gh api "repos/$GH_REPO/tarball/$TARGET" | tar xz -C src --strip-components=1
+          python3 - <<'PY'
+          import pathlib,zipfile
+          with zipfile.ZipFile("ipinfo-geolocation-0.2.1.zip","w") as out:
+              for name in "CACHE.md CHANGELOG.md README.md ipinfo-admin.css ipinfo-cache.php ipinfo-geolocation-admin.php ipinfo-geolocation-request.php ipinfo-geolocation.php uninstall.php".split():
+                  info=zipfile.ZipInfo("ipinfo-geolocation/"+name,(2026,12,29,17,0,50))
+                  out.writestr(info,pathlib.Path("src",name).read_bytes(),compress_type=8)
+          PY
+          echo 'aef8996de22f5aaa569e25b54f4de0a0ba73da9602bba6665eed16ffa5cba475  ipinfo-geolocation-0.2.1.zip' | sha256sum -c -
+          cat > notes.md <<'END'
+          Install **ipinfo-geolocation-0.2.1.zip** in WordPress via Plugins → Add Plugin → Upload Plugin.
+
+          - See recognised cache plugins, the GeoIP endpoint and Autoptimize filter registration in Settings → IPinfo.io Geolocation → Cache compatibility.
+          - Check [plugin-specific exclusion instructions](https://github.com/codewithzac/wordpress-ipinfo-geolocation/blob/v0.2.1/CACHE.md). Detection does not verify your live cache settings.
+          - Avoid unnecessary page purges when changing lookup, cookie and proxy settings or upgrading from 0.2.0.
+          - Update the WordPress plugin description and author link.
+          END
+          gh release create v0.2.1 ipinfo-geolocation-0.2.1.zip --target "$TARGET" --title "IPinfo.io Geolocation v0.2.1" --notes-file notes.md
+          gh release download v0.2.1 -p ipinfo-geolocation-0.2.1.zip -D verified
+          echo 'aef8996de22f5aaa569e25b54f4de0a0ba73da9602bba6665eed16ffa5cba475  verified/ipinfo-geolocation-0.2.1.zip' | sha256sum -c -
+          gh release view v0.2.1 --json url,isDraft,isPrerelease,assets
