@@ -1,11 +1,12 @@
 <?php
 /**
  * Plugin Name: IPinfo.io Geolocation
- * Description: Provides window.geoip before dependent scripts without personalising cached HTML.
- * Version: 0.2.0
+ * Description: Retrieves geolocation data from IPinfo.io, makes selected fields available to JavaScript and stores them in a cookie.
+ * Version: 0.2.1
  * Requires PHP: 7.4
  * Requires at least: 5.7
- * Author: Zac Ariel
+ * Author: codewithzac
+ * Author URI: https://github.com/codewithzac
  */
 namespace Zac\IPinfo;
 
@@ -13,7 +14,7 @@ defined('ABSPATH') || exit;
 
 const OPTION = 'ipinfo_geolocation_settings';
 const PREFIX = 'ipinfo_geolocation_';
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const SLUG = 'ipinfo-geolocation/resolve/';
 const DEFAULT_FIELDS = ['ip', 'country', 'region'];
 const KNOWN_FIELDS = ['ip', 'country', 'region', 'city', 'postal', 'loc', 'org', 'timezone', 'hostname'];
